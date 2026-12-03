@@ -29,8 +29,8 @@
   ],
   "navigation_client": {
     "name": "agent-browser",
-    "version": "0.25.4",
-    "npm_lock_sha256": "72628cdcdd2d64c8cc5abe8a0fc6625b4447f12374e61f51b17654ba8ad65264"
+    "version": "0.45.0",
+    "npm_lock_sha256": "cd64c6bc43ab60b0271df3e38e1ff8e768b4b51ea923c157cea7356f4e63b06c"
   },
   "python_lock_sha256": "28ad00e0e7216fe6236fb5146bf5bf81b3da87b434dbbeb74de23850fd7114e9",
   "pm_contract": {
@@ -40,7 +40,7 @@
   "examples": [
     {
       "path": "examples/continuity_starter.py",
-      "sha256": "5ef8364222df2634eab846b4018401b7e0fe029fd13acebc5884537f7882899c",
+      "sha256": "02231ad02d44b3d1670b6ecd4f316a420beca0dc62cd936e07679c163663749e",
       "origin": "Orion starter continuity example"
     }
   ],

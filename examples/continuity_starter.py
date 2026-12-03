@@ -337,7 +337,7 @@ class Profile:
         h = self.handoff('--version')
         require(wire(h) == wire({'package_version': '0.1.0', 'interface_version': 1, 'store_version': 1, 'record_version': 1}),
                 'handoff_version', 3)
-        for component, expected in [('browser', b'orion-browser 0.1.0'), ('client', b'agent-browser 0.25.4')]:
+        for component, expected in [('browser', b'orion-browser 0.1.0'), ('client', b'agent-browser 0.45.0')]:
             self.failed_operation = component + ':version'
             code, raw, _ = bounded_command([self.s[component]['executable'], '--version'], self.env, 524288)
             require(code == 0 and raw.strip() == expected, 'unsupported_' + component, 3)
