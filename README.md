@@ -21,7 +21,7 @@ example code and this walkthrough. Each component remains independently usable.
 | orion-pm | 0.1.1; API 1, store format 1 | Tasks, claims, guarded completion and evidence |
 | orion-browser | 0.1.0 | Native Chrome/profile lease and clean stop |
 | agent-browser | 0.45.0 | Navigation client attached to the leased endpoint |
-| Environment | CPython 3.11, Linux x86_64; native proof on WSL2/ext4 | One cooperative host with a systemd user manager |
+| Environment | CPython 3.11, Node.js >= 22, Linux x86_64; native proof on WSL2/ext4 | One cooperative host with a systemd user manager |
 
 `manifest.json` names the public artifacts and their SHA-256 digests.
 `requirements.lock` pins the Python dependency graph and hashes. The navigation
@@ -29,7 +29,7 @@ client has its own npm lock. `bootstrap-requirements.txt` separately pins patche
 installer tools; install it before the runtime lock. The source examples are selected unchanged from
 the public PM release, with its MIT license retained.
 
-Chrome, systemd and browser system packages are prerequisites installed under
+Chrome, Node.js 22 or later, systemd and browser system packages are prerequisites installed under
 their own licenses. Follow the released browser's README for those packages.
 No Android SDK, phone, account sign-in, hook, scheduler or private estate config
 is needed for this profile. Phone and Remote Hands are optional later profiles.
@@ -44,6 +44,7 @@ set -e
 python3.11 -m venv .venv
 .venv/bin/python -m pip install --require-hashes --force-reinstall -r bootstrap-requirements.txt
 .venv/bin/python -m pip install --require-hashes -r requirements.lock
+node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)'
 npm ci --prefix driver
 export PATH="$PWD/driver/node_modules/.bin:$PATH"
 ```

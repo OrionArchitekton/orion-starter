@@ -253,6 +253,7 @@ class Profile:
                                                           'unix:path=' + self.env['XDG_RUNTIME_DIR'] + '/bus')
         self.env['ORION_BROWSER_CONFIG'] = self.s['browser']['config']
         self.env['AGENT_BROWSER_SOCKET_DIR'] = str(self.root / 'client-sockets')
+        self.env['AGENT_BROWSER_NO_VERSION_CHECK'] = '1'
         self.env['PYTHONDONTWRITEBYTECODE'] = '1'
         self.run_id, self.attempt = self.s['run_id'], uuid.uuid4().hex
         self.key = 'pm1-' + sha(wire(['orion-starter-continuity', 1, self.s['pm']['store_id'], self.s['pm']['task_id']]))
@@ -427,12 +428,18 @@ class Profile:
         self.client('connect', r['endpoint'])
         self.native_owner()
         result = self.client('batch', '--bail', 'open https://example.com/', 'get title', 'get url')
-        expected = [(['open', 'https://example.com/'], {'title': 'Example Domain', 'url': 'https://example.com/'}),
-                    (['get', 'title'], {'title': 'Example Domain'}), (['get', 'url'], {'url': 'https://example.com/'})]
+        expected = [(['open', 'https://example.com/'], {'title': 'Example Domain', 'url': 'https://example.com/'}, {'lifecycle', 'targetId'}),
+                    (['get', 'title'], {'title': 'Example Domain'}, {'lifecycle'}),
+                    (['get', 'url'], {'url': 'https://example.com/'}, {'lifecycle'})]
         require(isinstance(result, list) and len(result) == len(expected), 'read_shape')
-        for item, (command, value) in zip(result, expected):
+        for item, (command, value, optional) in zip(result, expected):
+            res = item.get('result') if isinstance(item, dict) else None
             require(isinstance(item, dict) and item.get('command') == command and item.get('success') is True
-                    and item.get('error') is None and item.get('result') == value, 'read_result')
+                    and item.get('error') is None and isinstance(res, dict)
+                    and set(res) <= set(value) | optional
+                    and all(res.get(k) == v for k, v in value.items())
+                    and ('lifecycle' not in res or isinstance(res['lifecycle'], dict))
+                    and ('targetId' not in res or isinstance(res['targetId'], str)), 'read_result')
         observed_at = stamp()
         self.native_owner()
         released = self.browser('release', '--holder', self.holder)

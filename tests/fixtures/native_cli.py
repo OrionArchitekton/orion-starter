@@ -74,12 +74,21 @@ else:
     code = 0
     if command == 'batch':
         result = [{'command': ['open', 'https://example.com/'], 'error': None,
-                   'result': {'title': 'Example Domain', 'url': 'https://example.com/'}, 'success': True},
-                  {'command': ['get', 'title'], 'error': None, 'result': {'title': 'Example Domain'}, 'success': True},
-                  {'command': ['get', 'url'], 'error': None, 'result': {'url': 'https://example.com/'}, 'success': True}]
+                   'result': {'title': 'Example Domain', 'url': 'https://example.com/', 'targetId': 'target-1',
+                              'lifecycle': {'launched': False, 'reused': True}},
+                   'success': True},
+                  {'command': ['get', 'title'], 'error': None,
+                   'result': {'title': 'Example Domain', 'lifecycle': {'launched': False, 'reused': True}},
+                   'success': True},
+                  {'command': ['get', 'url'], 'error': None,
+                   'result': {'url': 'https://example.com/', 'lifecycle': {'launched': False, 'reused': True}},
+                   'success': True}]
     else:
-        result = {'success': True, 'data': {'launched': True} if command == 'connect' else {'closed': True},
-                  'error': None}
+        data = ({'launched': True, 'relaunchedBrowser': False, 'lifecycle': {'launched': True, 'reused': False}}
+                if command == 'connect'
+                else {'closed': True, 'restoreStatus': 'none', 'saveStatus': 'none',
+                      'lifecycle': {'launched': False, 'reused': True}})
+        result = {'success': True, 'data': data, 'error': None}
     if fault == 'readonly_log':
         for directory in (p / 'receipts').iterdir():
             directory.chmod(0o500)

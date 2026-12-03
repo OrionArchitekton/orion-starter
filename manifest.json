@@ -23,7 +23,7 @@
   "navigation_client": {
     "name": "agent-browser",
     "version": "0.45.0",
-    "npm_lock_sha256": "cd64c6bc43ab60b0271df3e38e1ff8e768b4b51ea923c157cea7356f4e63b06c"
+    "npm_lock_sha256": "62604f20531901958f42501be188a237d1ea420e2bee295d0cb13d721bd92520"
   },
   "python_lock_sha256": "defb94ad874c7f0ba6d0bc302aeca1b76ea4a7eef99c9faa184b823820e01449",
   "tested_environment": {
@@ -53,7 +53,7 @@
     "remote_hands": "Not included; active independent development",
     "continuity": {
       "path": "profiles/continuity/manifest.json",
-      "sha256": "f7dddd0787aa167ae077b9e79a1dbaef4121f5c2860cdfbf06dd31fe21c9b365"
+      "sha256": "f13c193e716a8f7ac721206d4a8c26f6bca35dc3b4edaa49cf8f6e35dcb5ae8c"
     },
     "development-evidence": {
       "path": "profiles/development-evidence/manifest.json",

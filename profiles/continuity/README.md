@@ -1,8 +1,8 @@
 # PM + browser + Handoff continuity preview
 
-Orion starter 0.3.0-rc.1. One worker yields observed context; another obtains its own task claim and browser lease before continuing. Components remain independently usable. Component pins and executable examples are unchanged from 0.2.0-rc.1.
+Orion starter 0.3.0-rc.1. One worker yields observed context; another obtains its own task claim and browser lease before continuing. Components remain independently usable. Component pins and executable examples target agent-browser 0.45.0.
 
-Support is limited to the CPython 3.11, Linux x86_64, systemd-user environment in the release receipt, with native proof on WSL2/ext4. This preview does not establish native Windows/macOS, account access, cross-host fencing, vendor hooks or stable newcomer onboarding.
+Support is limited to the CPython 3.11, Node.js >= 22, Linux x86_64, systemd-user environment in the release receipt, with native proof on WSL2/ext4. This preview does not establish native Windows/macOS, account access, cross-host fencing, vendor hooks or stable newcomer onboarding.
 
 ## Install the profile
 
@@ -13,6 +13,7 @@ set -euo pipefail
 python3.11 -m venv .venv
 .venv/bin/python -m pip install --require-hashes --force-reinstall -r bootstrap-requirements.txt
 .venv/bin/python -m pip install --require-hashes -r profiles/continuity/requirements.lock
+node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)'
 npm ci --prefix driver
 python3 scripts/check_profile.py
 .venv/bin/orion-pm --json version
