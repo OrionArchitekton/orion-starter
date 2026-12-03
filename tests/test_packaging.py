@@ -38,31 +38,57 @@ class PackagingTests(unittest.TestCase):
                     result['lifecycle'] = lifecycle
                 out.append({'command': command, 'success': True, 'error': None, 'result': result})
             return out
-        cases = [('clean', items(good, good, good), True),
-                 ('cdp_reattach', items(reattached, good, good), True),
-                 ('self_launched', items(local, local, local), False),
-                 ('foreign_hash', items(good, dict(good, effectiveLaunch={'launchHash': local_hash}), good), False),
-                 ('missing_lifecycle', items(None, good, good), False)]
-        for name, read, accepted in cases:
-            with self.subTest(case=name), tempfile.TemporaryDirectory(prefix='walkthrough-') as tmp:
-                root = Path(tmp)
-                (root / 'examples').symlink_to(ROOT / 'examples', target_is_directory=True)
-                (root / '.venv/bin').mkdir(parents=True)
-                pm = root / '.venv/bin/orion-pm'
-                pm.write_text('#!/bin/sh\nexit 9\n')
-                pm.chmod(0o700)
-                for file, value in {'claim.json': {'ok': True, 'data': {'claim': {'holder': 'agent-a'}}},
-                                    'release.json': {'ok': True, 'data': {'stop': 'clean'}},
-                                    'status.json': {'code': 'BROWSER_DOWN', 'data': {'state': 'down', 'holder': None}},
-                                    'connect.json': {'success': True, 'error': None,
-                                                     'data': {'launched': True, 'lifecycle': reattached}},
-                                    'read.json': read}.items():
-                    (root / file).write_text(json.dumps(value))
-                p = subprocess.run([sys.executable, '-c', record], cwd=root, capture_output=True, text=True,
-                                   env={'DEMO_ROOT': str(root), 'PATH': '/usr/bin:/bin'}, timeout=30)
-                self.assertEqual((root / 'evidence.json').exists(), accepted, p.stdout + p.stderr)
-                if not accepted:
-                    self.assertIn('AssertionError', p.stderr)
+        cases = [('clean', items(good, good, good), True, None),
+                 ('cdp_reattach', items(reattached, good, good), True, None),
+                 ('self_launched', items(local, local, local), False, 'launch_hash_mismatch'),
+                 ('foreign_hash', items(good, dict(good, effectiveLaunch={'launchHash': local_hash}), good), False, 'launch_hash_mismatch'),
+                 ('missing_lifecycle', items(None, good, good), False, 'missing_launch_hash'),
+                 ('missing_connect_lifecycle', items(None, None, None), False, 'missing_launch_hash')]
+        for name, read, accepted, reason in cases:
+            for optimize in ((), ('-OO',)):
+                with self.subTest(case=name, optimize=optimize), tempfile.TemporaryDirectory(prefix='walkthrough-') as tmp:
+                    root = Path(tmp)
+                    (root / 'examples').symlink_to(ROOT / 'examples', target_is_directory=True)
+                    (root / '.venv/bin').mkdir(parents=True)
+                    pm = root / '.venv/bin/orion-pm'
+                    pm_called = root / 'pm-called'
+                    pm.write_text(f'#!/bin/sh\n: > "{pm_called}"\nexit 9\n')
+                    pm.chmod(0o700)
+                    connect_data = {'launched': True} if name == 'missing_connect_lifecycle' else {'launched': True, 'lifecycle': reattached}
+                    for file, value in {'claim.json': {'ok': True, 'data': {'claim': {'holder': 'agent-a'}}},
+                                        'release.json': {'ok': True, 'data': {'stop': 'clean'}},
+                                        'status.json': {'code': 'BROWSER_DOWN', 'data': {'state': 'down', 'holder': None}},
+                                        'connect.json': {'success': True, 'error': None, 'data': connect_data},
+                                        'read.json': read}.items():
+                        (root / file).write_text(json.dumps(value))
+                    env = {'DEMO_ROOT': str(root), 'PATH': '/usr/bin:/bin'}
+                    if optimize:
+                        env['PYTHONOPTIMIZE'] = '1'
+                    p = subprocess.run([sys.executable, *optimize, '-c', record], cwd=root, capture_output=True, text=True,
+                                       env=env, timeout=30)
+                    self.assertEqual((root / 'evidence.json').exists(), accepted, p.stdout + p.stderr)
+                    if not accepted:
+                        self.assertNotEqual(p.returncode, 0)
+                        self.assertIn(reason, p.stderr)
+                        self.assertFalse(pm_called.exists(), 'PM completion must not be reached on invalid observation')
+
+    def test_readme_install_recipes_pin_optional_native_binary_and_archive_scope(self):
+        root_readme = (ROOT / 'README.md').read_text()
+        cont_readme = (ROOT / 'profiles/continuity/README.md').read_text()
+        for label, text in (('README.md', root_readme), ('profiles/continuity/README.md', cont_readme)):
+            with self.subTest(doc=label):
+                self.assertIn('npm ci --prefix driver --ignore-scripts --include=optional', text)
+                self.assertIn('test -s driver/node_modules/@agent-browser/cli-linux-x64-gnu/bin/agent-browser', text)
+                self.assertIn('0.25.4', text)
+                self.assertIn('0.45.0', text)
+        pyclaim = next(b for b in re.findall(r"<<'PYCLAIM'\n(.*?)\nPYCLAIM", root_readme, re.S))
+        with tempfile.TemporaryDirectory(prefix='walkthrough-claim-') as tmp:
+            root = Path(tmp)
+            (root / 'claim.json').write_text(json.dumps({'ok': False, 'api_version': 1, 'data': {'task': {'id': 'browser-demo', 'status': 'todo'}, 'claim': {'state': 'down', 'holder': None, 'generation': '', 'store_id': ''}}}))
+            p = subprocess.run([sys.executable, '-OO', '-c', pyclaim], cwd=root, capture_output=True, text=True,
+                               env={'DEMO_ROOT': str(root), 'PYTHONOPTIMIZE': '1', 'PATH': '/usr/bin:/bin'}, timeout=30)
+            self.assertNotEqual(p.returncode, 0, p.stdout + p.stderr)
+            self.assertIn('bad_claim_envelope', p.stderr)
 
     def test_evidence_profile_is_validated_under_optimized_python(self):
         with tempfile.TemporaryDirectory(prefix='evidence-package-') as tmp:

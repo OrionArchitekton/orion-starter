@@ -487,13 +487,17 @@ class ContinuityTests(unittest.TestCase):
                                  else 'todo' if point == 'pm:claim' and moment == 'before' else 'in_progress')
 
     def test_client_that_launched_its_own_browser_is_refused(self):
-        cases = [(point, fault, reason) for point, reason in (('client:batch', 'read_result'), ('client:close', 'client_result'))
-                 for fault in ('self_launched', 'no_lifecycle')] + [('client:batch', 'foreign_hash', 'read_result')]
-        for index, (point, fault, reason) in enumerate(cases):
-            with self.subTest(point=point, fault=fault):
+        cases = [({point: fault}, reason) for point, reason in (('client:batch', 'read_result'), ('client:close', 'client_result'))
+                 for fault in ('self_launched', 'no_lifecycle')] + [
+                 ({'client:batch': 'foreign_hash'}, 'read_result'),
+                 ({'client:connect': 'no_lifecycle'}, 'client_result'),
+                 ({'client:connect': 'no_lifecycle', 'client:batch': 'no_lifecycle'}, 'client_result'),
+                 ({'client:connect': 'foreign_hash'}, 'read_result')]
+        for index, (fault_map, reason) in enumerate(cases):
+            with self.subTest(faults=fault_map):
                 if index:
                     self.setUp()
-                self.write(self.root / 'faults.json', {point: fault})
+                self.write(self.root / 'faults.json', fault_map)
                 p = self.invoke('produce')
                 self.assertEqual(p.returncode, 7, p.stdout + p.stderr)
                 result = json.loads(p.stdout)
