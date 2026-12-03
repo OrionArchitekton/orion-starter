@@ -28,6 +28,12 @@ def require(condition, reason, exit_code=7):
         raise Refusal(reason, exit_code)
 
 
+def not_self_launched(result):
+    # A client that started its own browser did not act through the leased one.
+    lifecycle = result.get('lifecycle', {'launched': False})
+    return isinstance(lifecycle, dict) and lifecycle.get('launched') is False
+
+
 def wire(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(',', ':'), allow_nan=False).encode()
 
@@ -408,6 +414,8 @@ class Profile:
             require(isinstance(result, dict) and result.get('success') is True
                     and result.get('error') is None and isinstance(result.get('data'), dict), 'client_envelope')
             require(result['data'].get('launched' if command == 'connect' else 'closed') is True, 'client_result')
+            if command != 'connect':
+                require(not_self_launched(result['data']), 'client_result')
         return result
 
     def observe(self):
@@ -438,7 +446,7 @@ class Profile:
                     and item.get('error') is None and isinstance(res, dict)
                     and set(res) <= set(value) | optional
                     and all(res.get(k) == v for k, v in value.items())
-                    and ('lifecycle' not in res or isinstance(res['lifecycle'], dict))
+                    and not_self_launched(res)
                     and ('targetId' not in res or isinstance(res['targetId'], str)), 'read_result')
         observed_at = stamp()
         self.native_owner()

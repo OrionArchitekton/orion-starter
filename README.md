@@ -21,7 +21,7 @@ example code and this walkthrough. Each component remains independently usable.
 | orion-pm | 0.1.1; API 1, store format 1 | Tasks, claims, guarded completion and evidence |
 | orion-browser | 0.1.0 | Native Chrome/profile lease and clean stop |
 | agent-browser | 0.45.0 | Navigation client attached to the leased endpoint |
-| Environment | CPython 3.11, Node.js >= 22, Linux x86_64; native proof on WSL2/ext4 | One cooperative host with a systemd user manager |
+| Environment | CPython 3.11, Node.js >= 22, Linux x86_64; native proof on WSL2/ext4 was run with agent-browser 0.25.4 (0.45.0 output shapes are covered by test fixtures only) | One cooperative host with a systemd user manager |
 
 `manifest.json` names the public artifacts and their SHA-256 digests.
 `requirements.lock` pins the Python dependency graph and hashes. The navigation

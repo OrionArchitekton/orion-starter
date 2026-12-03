@@ -486,6 +486,19 @@ class ContinuityTests(unittest.TestCase):
                 self.assertEqual(current['task']['status'], 'done' if point == 'pm:transition' and moment == 'after'
                                  else 'todo' if point == 'pm:claim' and moment == 'before' else 'in_progress')
 
+    def test_client_that_launched_its_own_browser_is_refused(self):
+        for index, (point, reason) in enumerate((('client:batch', 'read_result'), ('client:close', 'client_result'))):
+            with self.subTest(point=point):
+                if index:
+                    self.setUp()
+                self.write(self.root / 'faults.json', {point: 'self_launched'})
+                p = self.invoke('produce')
+                self.assertEqual(p.returncode, 7, p.stdout + p.stderr)
+                result = json.loads(p.stdout)
+                self.assertEqual(result['state'], 'reconciliation_required')
+                self.assertEqual(result['reason'], reason)
+                self.assertFalse((self.root / 'yield.json').exists())
+
     def test_receipt_storage_failure_stops_forward_work(self):
         for index, fault in enumerate(('readonly_log', 'fill_log')):
             with self.subTest(fault=fault):

@@ -89,6 +89,11 @@ else:
                 else {'closed': True, 'restoreStatus': 'none', 'saveStatus': 'none',
                       'lifecycle': {'launched': False, 'reused': True}})
         result = {'success': True, 'data': data, 'error': None}
+    if fault == 'self_launched':
+        for item in result if isinstance(result, list) else [result]:
+            lifecycle = (item.get('result') or item.get('data') or {}).get('lifecycle')
+            if isinstance(lifecycle, dict):
+                lifecycle['launched'] = True
     if fault == 'readonly_log':
         for directory in (p / 'receipts').iterdir():
             directory.chmod(0o500)

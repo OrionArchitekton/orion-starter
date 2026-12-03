@@ -2,7 +2,7 @@
 
 Orion starter 0.3.0-rc.1. One worker yields observed context; another obtains its own task claim and browser lease before continuing. Components remain independently usable. Component pins and executable examples target agent-browser 0.45.0.
 
-Support is limited to the CPython 3.11, Node.js >= 22, Linux x86_64, systemd-user environment in the release receipt, with native proof on WSL2/ext4. This preview does not establish native Windows/macOS, account access, cross-host fencing, vendor hooks or stable newcomer onboarding.
+Support is limited to the CPython 3.11, Node.js >= 22, Linux x86_64, systemd-user environment in the release receipt, with native proof on WSL2/ext4. That native proof was run with agent-browser 0.25.4; the 0.45.0 output shapes are covered only by test fixtures, not by a native run. This preview does not establish native Windows/macOS, account access, cross-host fencing, vendor hooks or stable newcomer onboarding.
 
 ## Install the profile
 
