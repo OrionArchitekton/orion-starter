@@ -20,7 +20,13 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(len(batch), 1)
         self.assertIn('--cdp "$DEMO_ENDPOINT"', batch[0], 'a respawned client must reattach to the lease')
         record = next(b for b in re.findall(r"<<'PY'\n(.*?)\nPY", readme, re.S) if 'starter-walkthrough' in b)
-        good = {'launched': False, 'reused': True}
+        connect = [line for line in readme.splitlines() if line.startswith('agent-browser ') and ' connect ' in line]
+        self.assertEqual(len(connect), 1)
+        self.assertIn('> "$DEMO_ROOT/connect.json"', connect[0], 'the record step needs the lease launch hash')
+        lease_hash, local_hash = 1311768467294899695, 8526465839113454081
+        good = {'launched': False, 'reused': True, 'effectiveLaunch': {'launchHash': lease_hash}}
+        reattached = {'launched': True, 'reused': False, 'effectiveLaunch': {'launchHash': lease_hash}}
+        local = {'launched': True, 'reused': False, 'effectiveLaunch': {'launchHash': local_hash}}
         def items(*lifecycles):
             values = [{'title': 'Example Domain', 'url': 'https://example.com/'},
                       {'title': 'Example Domain'}, {'url': 'https://example.com/'}]
@@ -33,7 +39,9 @@ class PackagingTests(unittest.TestCase):
                 out.append({'command': command, 'success': True, 'error': None, 'result': result})
             return out
         cases = [('clean', items(good, good, good), True),
-                 ('self_launched', items({'launched': True, 'reused': False}, good, good), False),
+                 ('cdp_reattach', items(reattached, good, good), True),
+                 ('self_launched', items(local, local, local), False),
+                 ('foreign_hash', items(good, dict(good, effectiveLaunch={'launchHash': local_hash}), good), False),
                  ('missing_lifecycle', items(None, good, good), False)]
         for name, read, accepted in cases:
             with self.subTest(case=name), tempfile.TemporaryDirectory(prefix='walkthrough-') as tmp:
@@ -46,6 +54,8 @@ class PackagingTests(unittest.TestCase):
                 for file, value in {'claim.json': {'ok': True, 'data': {'claim': {'holder': 'agent-a'}}},
                                     'release.json': {'ok': True, 'data': {'stop': 'clean'}},
                                     'status.json': {'code': 'BROWSER_DOWN', 'data': {'state': 'down', 'holder': None}},
+                                    'connect.json': {'success': True, 'error': None,
+                                                     'data': {'launched': True, 'lifecycle': reattached}},
                                     'read.json': read}.items():
                     (root / file).write_text(json.dumps(value))
                 p = subprocess.run([sys.executable, '-c', record], cwd=root, capture_output=True, text=True,

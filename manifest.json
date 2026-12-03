@@ -53,7 +53,7 @@
     "remote_hands": "Not included; active independent development",
     "continuity": {
       "path": "profiles/continuity/manifest.json",
-      "sha256": "2d6eeeb8f2598450e6b289d26f5dd2cfd88e07ea4ce61e3cb2b5b3fe656b90c8"
+      "sha256": "3c4658b199c5513972c2116a797416f8f8266796bbe6bbb9c58887373f04c294"
     },
     "development-evidence": {
       "path": "profiles/development-evidence/manifest.json",

@@ -35,6 +35,17 @@ def not_self_launched(result):
     return isinstance(lifecycle, dict) and lifecycle.get('launched') is False
 
 
+def launch_hash(result):
+    # 0.45.0 hashes its launch-shaping settings, the cdp endpoint included, into
+    # lifecycle.effectiveLaunch.launchHash. An attach to the leased endpoint keeps
+    # the hash connect reported, even after a respawn (launched true); a browser
+    # the client launched for itself hashes differently.
+    lifecycle = result.get('lifecycle')
+    effective = lifecycle.get('effectiveLaunch') if isinstance(lifecycle, dict) else None
+    value = effective.get('launchHash') if isinstance(effective, dict) else None
+    return value if type(value) is int else None
+
+
 def wire(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(',', ':'), allow_nan=False).encode()
 
@@ -404,11 +415,13 @@ class Profile:
         require((expires - datetime.now(timezone.utc)).total_seconds() > 45, 'resource_expiring', 3)
         self.current_claim()
 
-    def client(self, command, *args):
+    def client(self, command, *args, cdp=None):
         require(sha(read_private(absolute(self.s['client']['config']), self.root)) ==
                 self.s['client']['config_sha256'], 'config_changed', 3)
+        target = ['--cdp', cdp] if cdp else []
         code, raw, _ = self.execute('client', command, [self.s['client']['executable'], '--session', self.holder,
-                                   '--config', self.s['client']['config'], '--json', command, *args], 524288, 35)
+                                   '--config', self.s['client']['config'], *target, '--json', command, *args],
+                                   524288, 35)
         result = strict_json(raw, 524288)
         require(code == 0, 'client_unknown')
         if command != 'batch':
@@ -434,9 +447,12 @@ class Profile:
                 and not endpoint.fragment and endpoint.path.startswith('/devtools/browser/'), 'resource_endpoint')
         self.outcomes['browser'] = {'holder': self.holder, 'session': r['session'], 'state': 'leased'}
         self.native_owner()
-        self.client('connect', r['endpoint'])
+        lease_hash = launch_hash(self.client('connect', r['endpoint'])['data'])
+        require(lease_hash is not None, 'client_result')
         self.native_owner()
-        result = self.client('batch', '--bail', 'open https://example.com/', 'get title', 'get url')
+        # Naming the endpoint again lets a respawned client reattach to the lease.
+        result = self.client('batch', '--bail', 'open https://example.com/', 'get title', 'get url',
+                             cdp=r['endpoint'])
         expected = [(['open', 'https://example.com/'], {'title': 'Example Domain', 'url': 'https://example.com/'}, {'lifecycle', 'targetId', 'flows'}),
                     (['get', 'title'], {'title': 'Example Domain'}, {'lifecycle'}),
                     (['get', 'url'], {'url': 'https://example.com/'}, {'lifecycle'})]
@@ -447,7 +463,7 @@ class Profile:
                     and item.get('error') is None and isinstance(res, dict)
                     and set(res) <= set(value) | optional
                     and all(res.get(k) == v for k, v in value.items())
-                    and not_self_launched(res)
+                    and launch_hash(res) == lease_hash
                     and ('targetId' not in res or isinstance(res['targetId'], str))
                     and ('flows' not in res or isinstance(res['flows'], list)), 'read_result')
         observed_at = stamp()

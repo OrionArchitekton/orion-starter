@@ -40,7 +40,7 @@
   "examples": [
     {
       "path": "examples/continuity_starter.py",
-      "sha256": "fe8539125d9f83df5f037cc2cb8f923cabf86b7d31e74bc3358bfa52d1918a60",
+      "sha256": "6ad7740c0aef5dadfcf53e169efc27bcbd82385a738013e52d8e3a25a36492b4",
       "origin": "Orion starter continuity example"
     }
   ],
