@@ -28,6 +28,24 @@ def require(condition, reason, exit_code=7):
         raise Refusal(reason, exit_code)
 
 
+def not_self_launched(result):
+    # A client that started its own browser did not act through the leased one.
+    # The pinned client reports a lifecycle; a missing one is not proof of reuse.
+    lifecycle = result.get('lifecycle')
+    return isinstance(lifecycle, dict) and lifecycle.get('launched') is False
+
+
+def launch_hash(result):
+    # 0.45.0 hashes its launch-shaping settings, the cdp endpoint included, into
+    # lifecycle.effectiveLaunch.launchHash. An attach to the leased endpoint keeps
+    # the hash connect reported, even after a respawn (launched true); a browser
+    # the client launched for itself hashes differently.
+    lifecycle = result.get('lifecycle')
+    effective = lifecycle.get('effectiveLaunch') if isinstance(lifecycle, dict) else None
+    value = effective.get('launchHash') if isinstance(effective, dict) else None
+    return value if type(value) is int else None
+
+
 def wire(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(',', ':'), allow_nan=False).encode()
 
@@ -253,6 +271,7 @@ class Profile:
                                                           'unix:path=' + self.env['XDG_RUNTIME_DIR'] + '/bus')
         self.env['ORION_BROWSER_CONFIG'] = self.s['browser']['config']
         self.env['AGENT_BROWSER_SOCKET_DIR'] = str(self.root / 'client-sockets')
+        self.env['AGENT_BROWSER_NO_VERSION_CHECK'] = '1'
         self.env['PYTHONDONTWRITEBYTECODE'] = '1'
         self.run_id, self.attempt = self.s['run_id'], uuid.uuid4().hex
         self.key = 'pm1-' + sha(wire(['orion-starter-continuity', 1, self.s['pm']['store_id'], self.s['pm']['task_id']]))
@@ -337,7 +356,7 @@ class Profile:
         h = self.handoff('--version')
         require(wire(h) == wire({'package_version': '0.1.0', 'interface_version': 1, 'store_version': 1, 'record_version': 1}),
                 'handoff_version', 3)
-        for component, expected in [('browser', b'orion-browser 0.1.0'), ('client', b'agent-browser 0.25.4')]:
+        for component, expected in [('browser', b'orion-browser 0.1.0'), ('client', b'agent-browser 0.45.0')]:
             self.failed_operation = component + ':version'
             code, raw, _ = bounded_command([self.s[component]['executable'], '--version'], self.env, 524288)
             require(code == 0 and raw.strip() == expected, 'unsupported_' + component, 3)
@@ -396,17 +415,21 @@ class Profile:
         require((expires - datetime.now(timezone.utc)).total_seconds() > 45, 'resource_expiring', 3)
         self.current_claim()
 
-    def client(self, command, *args):
+    def client(self, command, *args, cdp=None):
         require(sha(read_private(absolute(self.s['client']['config']), self.root)) ==
                 self.s['client']['config_sha256'], 'config_changed', 3)
+        target = ['--cdp', cdp] if cdp else []
         code, raw, _ = self.execute('client', command, [self.s['client']['executable'], '--session', self.holder,
-                                   '--config', self.s['client']['config'], '--json', command, *args], 524288, 35)
+                                   '--config', self.s['client']['config'], *target, '--json', command, *args],
+                                   524288, 35)
         result = strict_json(raw, 524288)
         require(code == 0, 'client_unknown')
         if command != 'batch':
             require(isinstance(result, dict) and result.get('success') is True
                     and result.get('error') is None and isinstance(result.get('data'), dict), 'client_envelope')
             require(result['data'].get('launched' if command == 'connect' else 'closed') is True, 'client_result')
+            if command != 'connect':
+                require(not_self_launched(result['data']), 'client_result')
         return result
 
     def observe(self):
@@ -424,15 +447,25 @@ class Profile:
                 and not endpoint.fragment and endpoint.path.startswith('/devtools/browser/'), 'resource_endpoint')
         self.outcomes['browser'] = {'holder': self.holder, 'session': r['session'], 'state': 'leased'}
         self.native_owner()
-        self.client('connect', r['endpoint'])
+        lease_hash = launch_hash(self.client('connect', r['endpoint'])['data'])
+        require(lease_hash is not None, 'client_result')
         self.native_owner()
-        result = self.client('batch', '--bail', 'open https://example.com/', 'get title', 'get url')
-        expected = [(['open', 'https://example.com/'], {'title': 'Example Domain', 'url': 'https://example.com/'}),
-                    (['get', 'title'], {'title': 'Example Domain'}), (['get', 'url'], {'url': 'https://example.com/'})]
+        # Naming the endpoint again lets a respawned client reattach to the lease.
+        result = self.client('batch', '--bail', 'open https://example.com/', 'get title', 'get url',
+                             cdp=r['endpoint'])
+        expected = [(['open', 'https://example.com/'], {'title': 'Example Domain', 'url': 'https://example.com/'}, {'lifecycle', 'targetId', 'flows'}),
+                    (['get', 'title'], {'title': 'Example Domain'}, {'lifecycle'}),
+                    (['get', 'url'], {'url': 'https://example.com/'}, {'lifecycle'})]
         require(isinstance(result, list) and len(result) == len(expected), 'read_shape')
-        for item, (command, value) in zip(result, expected):
+        for item, (command, value, optional) in zip(result, expected):
+            res = item.get('result') if isinstance(item, dict) else None
             require(isinstance(item, dict) and item.get('command') == command and item.get('success') is True
-                    and item.get('error') is None and item.get('result') == value, 'read_result')
+                    and item.get('error') is None and isinstance(res, dict)
+                    and set(res) <= set(value) | optional
+                    and all(res.get(k) == v for k, v in value.items())
+                    and launch_hash(res) == lease_hash
+                    and ('targetId' not in res or isinstance(res['targetId'], str))
+                    and ('flows' not in res or isinstance(res['flows'], list)), 'read_result')
         observed_at = stamp()
         self.native_owner()
         released = self.browser('release', '--holder', self.holder)

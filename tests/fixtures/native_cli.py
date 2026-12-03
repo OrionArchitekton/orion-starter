@@ -11,13 +11,19 @@ p = Path(sys.argv[0]).parent
 args = sys.argv[1:]
 kind = Path(sys.argv[0]).name
 if '--version' in args:
-    print('orion-browser 0.1.0' if kind == 'browser' else 'agent-browser 0.25.4')
+    print('orion-browser 0.1.0' if kind == 'browser' else 'agent-browser 0.45.0')
     raise SystemExit(0)
 
 if kind == 'browser':
     command = args[1]
 else:
-    command = args[5]
+    rest = list(args)
+    while rest[0].startswith('--'):
+        rest = rest[1:] if rest[0] == '--json' else rest[2:]
+    command = rest[0]
+    log = os.open(p / 'client-argv.jsonl', os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+    os.write(log, (json.dumps(args) + '\n').encode())
+    os.close(log)
 
 fd = os.open(p / 'calls.jsonl', os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
 os.write(fd, (json.dumps([kind, command]) + '\n').encode())
@@ -26,6 +32,9 @@ faults = json.loads((p / 'faults.json').read_text()) if (p / 'faults.json').exis
 fault = faults.get(kind + ':' + command)
 if fault == 'before':
     raise SystemExit(1)
+# 0.45.0 hashes the launch-shaping settings (the cdp endpoint included) into
+# lifecycle.effectiveLaunch.launchHash; a local self-launch hashes differently.
+LEASE_HASH, LOCAL_HASH = 1311768467294899695, 8526465839113454081
 
 state = p / 'fake-browser.json'
 lease = json.loads(state.read_text()) if state.exists() else None
@@ -74,12 +83,38 @@ else:
     code = 0
     if command == 'batch':
         result = [{'command': ['open', 'https://example.com/'], 'error': None,
-                   'result': {'title': 'Example Domain', 'url': 'https://example.com/'}, 'success': True},
-                  {'command': ['get', 'title'], 'error': None, 'result': {'title': 'Example Domain'}, 'success': True},
-                  {'command': ['get', 'url'], 'error': None, 'result': {'url': 'https://example.com/'}, 'success': True}]
+                   'result': {'title': 'Example Domain', 'url': 'https://example.com/', 'targetId': 'target-1',
+                              'lifecycle': {'launched': False, 'reused': True, 'effectiveLaunch': {'launchHash': LEASE_HASH}}},
+                   'success': True},
+                  {'command': ['get', 'title'], 'error': None,
+                   'result': {'title': 'Example Domain', 'lifecycle': {'launched': False, 'reused': True, 'effectiveLaunch': {'launchHash': LEASE_HASH}}},
+                   'success': True},
+                  {'command': ['get', 'url'], 'error': None,
+                   'result': {'url': 'https://example.com/', 'lifecycle': {'launched': False, 'reused': True, 'effectiveLaunch': {'launchHash': LEASE_HASH}}},
+                   'success': True}]
     else:
-        result = {'success': True, 'data': {'launched': True} if command == 'connect' else {'closed': True},
-                  'error': None}
+        data = ({'launched': True, 'relaunchedBrowser': False, 'lifecycle': {'launched': True, 'reused': False, 'effectiveLaunch': {'launchHash': LEASE_HASH}}}
+                if command == 'connect'
+                else {'closed': True, 'restoreStatus': 'none', 'saveStatus': 'none',
+                      'lifecycle': {'launched': False, 'reused': True, 'effectiveLaunch': {'launchHash': LEASE_HASH}}})
+        result = {'success': True, 'data': data, 'error': None}
+    if fault == 'cdp_reattach' and '--cdp' not in args:
+        fault = 'self_launched'  # a respawned daemon without the endpoint launches locally
+    if fault == 'foreign_hash':
+        for item in result if isinstance(result, list) else [result]:
+            (item.get('result') or item.get('data'))['lifecycle']['effectiveLaunch']['launchHash'] = LOCAL_HASH
+    if fault in ('self_launched', 'cdp_reattach'):
+        for item in result if isinstance(result, list) else [result]:
+            lifecycle = (item.get('result') or item.get('data') or {}).get('lifecycle')
+            if isinstance(lifecycle, dict):
+                lifecycle['launched'], lifecycle['reused'] = True, False
+                if fault == 'self_launched':
+                    lifecycle['effectiveLaunch']['launchHash'] = LOCAL_HASH
+    if fault == 'no_lifecycle':
+        for item in result if isinstance(result, list) else [result]:
+            (item.get('result') or item.get('data') or {}).pop('lifecycle', None)
+    if fault == 'flows_hint':
+        result[0]['result']['flows'] = [{'origin': 'https://example.com', 'name': 'saved-login'}]
     if fault == 'readonly_log':
         for directory in (p / 'receipts').iterdir():
             directory.chmod(0o500)

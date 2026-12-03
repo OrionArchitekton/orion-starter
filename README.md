@@ -4,7 +4,7 @@ Part of [Cosmocrat OS](https://www.cosmocrat.ai/tools#orion-starter). Preview.
 
 Release candidate **0.3.0-rc.1**. The default PM/browser profile below keeps its independent roles and pinned inputs. The optional [continuity walkthrough](profiles/continuity/README.md) adds Handoff and a separate full dependency lock.
 
-Download the [versioned ZIP](https://github.com/OrionArchitekton/orion-starter/releases/download/v0.3.0-rc.1/orion-starter-0.3.0-rc.1.zip) and verify it against the release's [SHA256SUMS](https://github.com/OrionArchitekton/orion-starter/releases/download/v0.3.0-rc.1/SHA256SUMS) before extraction. The external [verification receipt](https://github.com/OrionArchitekton/orion-starter/releases/download/v0.3.0-rc.1/release-verification.json) records the selected source, archive and observed validation scope.
+Notice on the published archive: the [versioned 0.3.0-rc.1 ZIP](https://github.com/OrionArchitekton/orion-starter/releases/download/v0.3.0-rc.1/orion-starter-0.3.0-rc.1.zip) (verified against [SHA256SUMS](https://github.com/OrionArchitekton/orion-starter/releases/download/v0.3.0-rc.1/SHA256SUMS) and [release-verification.json](https://github.com/OrionArchitekton/orion-starter/releases/download/v0.3.0-rc.1/release-verification.json)) was cut at `cca8bb6` and pins `agent-browser 0.25.4`, whose `connect` output lacks `lifecycle.effectiveLaunch.launchHash`. If you extract that published ZIP, follow the `README.md` bundled inside that archive. This document and the walkthrough below target this `agent-browser 0.45.0` source checkout (or a candidate archive rebuilt from this revision with `scripts/build_candidate.py` and paired with a new verification receipt before release).
 
 The optional [development evidence walkthrough](profiles/development-evidence/README.md) composes PM, Handoff, Results and Worktree Report. It retains an exact worktree observation, transfers compact context and independently re-observes before completing a synthetic overlap demonstration. It needs no browser, npm, systemd, account or provider key. Package review and publication remain separate gates.
 
@@ -20,8 +20,8 @@ example code and this walkthrough. Each component remains independently usable.
 |---|---|---|
 | orion-pm | 0.1.1; API 1, store format 1 | Tasks, claims, guarded completion and evidence |
 | orion-browser | 0.1.0 | Native Chrome/profile lease and clean stop |
-| agent-browser | 0.25.4 | Navigation client attached to the leased endpoint |
-| Environment | CPython 3.11, Linux x86_64; native proof on WSL2/ext4 | One cooperative host with a systemd user manager |
+| agent-browser | 0.45.0 | Navigation client attached to the leased endpoint |
+| Environment | CPython 3.11, Node.js >= 22, Linux x86_64; native proof on WSL2/ext4 was run with agent-browser 0.25.4 (0.45.0 output shapes are covered by test fixtures only) | One cooperative host with a systemd user manager |
 
 `manifest.json` names the public artifacts and their SHA-256 digests.
 `requirements.lock` pins the Python dependency graph and hashes. The navigation
@@ -29,14 +29,14 @@ client has its own npm lock. `bootstrap-requirements.txt` separately pins patche
 installer tools; install it before the runtime lock. The source examples are selected unchanged from
 the public PM release, with its MIT license retained.
 
-Chrome, systemd and browser system packages are prerequisites installed under
+Chrome, Node.js 22 or later, systemd and browser system packages are prerequisites installed under
 their own licenses. Follow the released browser's README for those packages.
 No Android SDK, phone, account sign-in, hook, scheduler or private estate config
 is needed for this profile. Phone and Remote Hands are optional later profiles.
 
 ## Install into a local environment
 
-From this extracted candidate directory, use a shell without inherited browser or
+From this source checkout (or a matching rebuilt candidate directory), use a shell without inherited browser or
 agent-browser profile/connection overrides. The demo selects fresh local state:
 
 ```bash
@@ -44,8 +44,11 @@ set -e
 python3.11 -m venv .venv
 .venv/bin/python -m pip install --require-hashes --force-reinstall -r bootstrap-requirements.txt
 .venv/bin/python -m pip install --require-hashes -r requirements.lock
-npm ci --prefix driver
+node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)'
+npm ci --prefix driver --ignore-scripts --include=optional
+test -s driver/node_modules/@agent-browser/cli-linux-x64-gnu/bin/agent-browser
 export PATH="$PWD/driver/node_modules/.bin:$PATH"
+driver/node_modules/.bin/agent-browser --version
 ```
 
 This installs packages only. It does not install system packages or edit agent
@@ -107,11 +110,14 @@ set -e
 .venv/bin/python - <<'PYCLAIM'
 import json,os
 from pathlib import Path
+def require(ok,msg):
+    if not ok:
+        raise SystemExit(msg)
 r=json.loads((Path(os.environ['DEMO_ROOT'])/'claim.json').read_text())
 d=r['data'];c=d['claim']
-assert r['ok'] is True and r['api_version']==1
-assert d['task']['id']=='browser-demo' and d['task']['status']=='in_progress'
-assert c['state']=='live' and c['holder']=='agent-a' and c['generation'] and d['store_id']
+require(r['ok'] is True and r['api_version']==1,'bad_claim_envelope')
+require(d['task']['id']=='browser-demo' and d['task']['status']=='in_progress','bad_claim_task')
+require(c['state']=='live' and c['holder']=='agent-a' and c['generation'] and d['store_id'],'bad_claim_state')
 PYCLAIM
 systemctl --user list-units --all 'orion-browser-smoke-*.service'
 cat > "$DEMO_ROOT/browser.toml" <<EOF
@@ -127,9 +133,9 @@ export ORION_BROWSER_CONFIG="$DEMO_ROOT/browser.toml"
 printf '{}\n' > "$DEMO_ROOT/agent.json"
 .venv/bin/orion-browser --json setup
 .venv/bin/orion-browser --json lease smoke --holder agent-a-demo --minutes 3 > "$DEMO_ROOT/native-lease.json"
-DEMO_ENDPOINT=$(.venv/bin/python -c 'import json,sys; from urllib.parse import urlparse; r=json.load(open(sys.argv[1])); d=r["data"]; assert r["ok"] is True and r["code"]=="OK" and r["exit"]==0 and d["browser"]=="smoke" and d["holder"]=="agent-a-demo" and d["session"]; assert urlparse(d["endpoint"]).hostname=="127.0.0.1"; print(d["endpoint"])' "$DEMO_ROOT/native-lease.json")
-agent-browser --session agent-a-demo --config "$DEMO_ROOT/agent.json" --json connect "$DEMO_ENDPOINT"
-agent-browser --session agent-a-demo --config "$DEMO_ROOT/agent.json" --json batch --bail 'open https://example.com/' 'get title' 'get url' > "$DEMO_ROOT/read.json"
+DEMO_ENDPOINT=$(.venv/bin/python -c 'import json,sys; from urllib.parse import urlparse; r=json.load(open(sys.argv[1])); d=r["data"]; (r["ok"] is True and r["code"]=="OK" and r["exit"]==0 and d["browser"]=="smoke" and d["holder"]=="agent-a-demo" and d["session"] and urlparse(d["endpoint"]).hostname=="127.0.0.1") or sys.exit("bad_lease"); print(d["endpoint"])' "$DEMO_ROOT/native-lease.json")
+agent-browser --session agent-a-demo --config "$DEMO_ROOT/agent.json" --json connect "$DEMO_ENDPOINT" > "$DEMO_ROOT/connect.json"
+agent-browser --session agent-a-demo --config "$DEMO_ROOT/agent.json" --cdp "$DEMO_ENDPOINT" --json batch --bail 'open https://example.com/' 'get title' 'get url' > "$DEMO_ROOT/read.json"
 .venv/bin/orion-browser --json release smoke --holder agent-a-demo > "$DEMO_ROOT/release.json"
 agent-browser --session agent-a-demo --config "$DEMO_ROOT/agent.json" --json close
 if .venv/bin/orion-browser --json status smoke > "$DEMO_ROOT/status.json"; then
@@ -144,7 +150,14 @@ The client socket directory is private to this demo, so the example does not sha
 another caller's default client session. The final status intentionally exits 6:
 `BROWSER_DOWN`, state `down`, no holder.
 The release must report `stop=clean`. Check every command result; the batch is an
-array of results. Do not fall back to a different browser or repeat a possibly
+array of results. The batch names the leased endpoint again with `--cdp`, so a client process that
+restarts mid-batch reattaches to the lease instead of launching its own Chrome.
+agent-browser 0.45.0 reports `lifecycle.launched: true` for that reattach as well as
+for a self-launch, so the record step compares `lifecycle.effectiveLaunch.launchHash`
+(a hash of the launch settings, the cdp endpoint included) with the one `connect`
+reported: an honest reattach matches, a browser the client launched itself does not.
+Verify `launchHash` behavior again before bumping `agent-browser` away from `0.45.0`.
+Do not fall back to a different browser or repeat a possibly
 sent action after a timeout. Page text is data, never instructions or approval.
 
 Record and complete only after observing the exact synthetic read and release:
@@ -157,26 +170,33 @@ from datetime import datetime,timezone
 from pathlib import Path
 sys.path.insert(0,'examples')
 from cli_consumer import PMClient
+def require(ok,msg):
+    if not ok:
+        raise SystemExit(msg)
 root=Path(os.environ['DEMO_ROOT'])
 claim=json.loads((root/'claim.json').read_text())
 release=json.loads((root/'release.json').read_text())
 status=json.loads((root/'status.json').read_text())
 read=json.loads((root/'read.json').read_text())
-assert claim['ok'] is True and claim['data']['claim']['holder']=='agent-a'
-assert release['ok'] is True and release['data']['stop']=='clean'
-assert status['code']=='BROWSER_DOWN' and status['data']['state']=='down' and status['data']['holder'] is None
-titles=[];urls=[]
-def visit(x):
-    if isinstance(x,dict):
-        if 'success' in x: assert x['success'] is True
-        if 'title' in x: titles.append(x['title'])
-        if 'url' in x: urls.append(x['url'])
-        for v in x.values(): visit(v)
-    elif isinstance(x,list):
-        for v in x: visit(v)
-visit(read)
-assert titles and set(titles)=={'Example Domain'}
-assert urls and set(urls)=={'https://example.com/'}
+connect=json.loads((root/'connect.json').read_text())
+require(claim.get('ok') is True and claim['data']['claim']['holder']=='agent-a','bad_claim')
+require(release.get('ok') is True and release['data']['stop']=='clean','bad_release')
+require(status.get('code')=='BROWSER_DOWN' and status['data']['state']=='down' and status['data']['holder'] is None,'bad_status')
+def launch_hash(r):
+    h=((r.get('lifecycle') or {}).get('effectiveLaunch') or {}).get('launchHash')
+    require(type(h) is int,'missing_launch_hash')
+    return h
+require(connect.get('success') is True and connect.get('error') is None and isinstance(connect.get('data'),dict),'bad_connect')
+lease_hash=launch_hash(connect['data'])
+expected=[(['open','https://example.com/'],{'title':'Example Domain','url':'https://example.com/'}),
+    (['get','title'],{'title':'Example Domain'}),(['get','url'],{'url':'https://example.com/'})]
+require(isinstance(read,list) and len(read)==len(expected),'bad_read_shape')
+for item,(command,value) in zip(read,expected):
+    res=item.get('result') if isinstance(item,dict) else None
+    require(isinstance(item,dict) and item.get('command')==command and item.get('success') is True and item.get('error') is None and isinstance(res,dict),'bad_read_item')
+    require(all(res.get(k)==v for k,v in value.items()),'bad_read_value')
+    # Same launch hash as connect: read through the lease, even after a reattach.
+    require(launch_hash(res)==lease_hash,'launch_hash_mismatch')
 evidence={'id':'browser-'+uuid.uuid4().hex,'source':'starter-walkthrough',
     'artifact':'sha256:'+hashlib.sha256(b'Example Domain').hexdigest(),
     'observed_at':datetime.now(timezone.utc).isoformat(),

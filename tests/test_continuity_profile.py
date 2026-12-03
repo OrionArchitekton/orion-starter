@@ -486,6 +486,47 @@ class ContinuityTests(unittest.TestCase):
                 self.assertEqual(current['task']['status'], 'done' if point == 'pm:transition' and moment == 'after'
                                  else 'todo' if point == 'pm:claim' and moment == 'before' else 'in_progress')
 
+    def test_client_that_launched_its_own_browser_is_refused(self):
+        cases = [({point: fault}, reason) for point, reason in (('client:batch', 'read_result'), ('client:close', 'client_result'))
+                 for fault in ('self_launched', 'no_lifecycle')] + [
+                 ({'client:batch': 'foreign_hash'}, 'read_result'),
+                 ({'client:connect': 'no_lifecycle'}, 'client_result'),
+                 ({'client:connect': 'no_lifecycle', 'client:batch': 'no_lifecycle'}, 'client_result'),
+                 ({'client:connect': 'foreign_hash'}, 'read_result')]
+        for index, (fault_map, reason) in enumerate(cases):
+            with self.subTest(faults=fault_map):
+                if index:
+                    self.setUp()
+                self.write(self.root / 'faults.json', fault_map)
+                p = self.invoke('produce')
+                self.assertEqual(p.returncode, 7, p.stdout + p.stderr)
+                result = json.loads(p.stdout)
+                self.assertEqual(result['state'], 'reconciliation_required')
+                self.assertEqual(result['reason'], reason)
+                self.assertFalse((self.root / 'yield.json').exists())
+
+    def test_honest_cdp_reattach_through_the_lease_is_admitted(self):
+        self.write(self.root / 'faults.json', {'client:batch': 'cdp_reattach'})
+        p = self.invoke('produce')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(json.loads(p.stdout)['state'], 'yielded')
+
+    def test_batch_names_the_leased_endpoint(self):
+        p = self.invoke('produce')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        argv = [json.loads(x) for x in (self.root / 'client-argv.jsonl').read_text().splitlines()]
+        connect = next(a for a in argv if 'connect' in a)
+        batch = next(a for a in argv if 'batch' in a)
+        self.assertIn('--cdp', batch)
+        self.assertEqual(batch[batch.index('--cdp') + 1], connect[-1])
+        self.assertLess(batch.index('--cdp'), batch.index('batch'))
+
+    def test_saved_flow_hint_on_open_is_accepted(self):
+        self.write(self.root / 'faults.json', {'client:batch': 'flows_hint'})
+        p = self.invoke('produce')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(json.loads(p.stdout)['state'], 'yielded')
+
     def test_receipt_storage_failure_stops_forward_work(self):
         for index, fault in enumerate(('readonly_log', 'fill_log')):
             with self.subTest(fault=fault):

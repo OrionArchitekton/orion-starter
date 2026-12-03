@@ -1,19 +1,21 @@
 # PM + browser + Handoff continuity preview
 
-Orion starter 0.3.0-rc.1. One worker yields observed context; another obtains its own task claim and browser lease before continuing. Components remain independently usable. Component pins and executable examples are unchanged from 0.2.0-rc.1.
+Orion starter 0.3.0-rc.1 continuity preview (`agent-browser 0.45.0` checkout). One worker yields observed context; another obtains its own task claim and browser lease before continuing. Components remain independently usable. Component pins and executable examples in this revision target `agent-browser 0.45.0` (the earlier published `v0.3.0-rc.1` ZIP pins `0.25.4`; follow the README inside that ZIP if running from that archive).
 
-Support is limited to the CPython 3.11, Linux x86_64, systemd-user environment in the release receipt, with native proof on WSL2/ext4. This preview does not establish native Windows/macOS, account access, cross-host fencing, vendor hooks or stable newcomer onboarding.
+Support is limited to the CPython 3.11, Node.js >= 22, Linux x86_64, systemd-user environment in the release receipt, with native proof on WSL2/ext4. That native proof was run with agent-browser 0.25.4; the 0.45.0 output shapes are covered only by test fixtures, not by a native run. This preview does not establish native Windows/macOS, account access, cross-host fencing, vendor hooks or stable newcomer onboarding.
 
 ## Install the profile
 
-Start at the extracted distribution root. Verify the archive against the reviewed external release checksum first. Installation creates no stores, services or harness configuration.
+Start at this source checkout root (or a matching rebuilt candidate archive paired with a new verification receipt). Installation creates no stores, services or harness configuration.
 
 ```bash
 set -euo pipefail
 python3.11 -m venv .venv
 .venv/bin/python -m pip install --require-hashes --force-reinstall -r bootstrap-requirements.txt
 .venv/bin/python -m pip install --require-hashes -r profiles/continuity/requirements.lock
-npm ci --prefix driver
+node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)'
+npm ci --prefix driver --ignore-scripts --include=optional
+test -s driver/node_modules/@agent-browser/cli-linux-x64-gnu/bin/agent-browser
 python3 scripts/check_profile.py
 .venv/bin/orion-pm --json version
 .venv/bin/orion-handoff --json --version
@@ -25,7 +27,7 @@ Chrome, systemd and browser system packages are separate prerequisites under the
 
 ## Explicit synthetic setup
 
-Choose a free screen from 10–99. This example uses 84; change it if occupied. Setup checks its X socket and loopback ports, then creates only the selected synthetic stores/configuration. Do not repeat setup in a partly initialized directory after an error; inspect first.
+Choose a free screen from 10 to 99. This example uses 84; change it if occupied. Setup checks its X socket and loopback ports, then creates only the selected synthetic stores/configuration. Do not repeat setup in a partly initialized directory after an error; inspect first.
 
 ```bash
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"

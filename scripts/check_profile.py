@@ -29,7 +29,7 @@ def check(manifest, digest):
     require(manifest['distribution'] == 'orion-starter' and manifest['version'] == '0.3.0-rc.1', 'unsupported_distribution')
     require(digest(manifest.get('python_lock_path', 'requirements.lock')) == manifest['python_lock_sha256'], 'python_lock_changed')
     require(digest('driver/package-lock.json') == manifest['navigation_client']['npm_lock_sha256'], 'npm_lock_changed')
-    require(manifest['navigation_client']['version'] == '0.25.4', 'unsupported_client')
+    require(manifest['navigation_client']['version'] == '0.45.0', 'unsupported_client')
     require(digest(manifest['bootstrap']['path']) == manifest['bootstrap']['sha256'], 'bootstrap_changed')
     for example in manifest['examples']:
         require(digest(example['path']) == example['sha256'], 'example_changed')
