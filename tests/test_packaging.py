@@ -43,7 +43,8 @@ class PackagingTests(unittest.TestCase):
                  ('self_launched', items(local, local, local), False, 'launch_hash_mismatch'),
                  ('foreign_hash', items(good, dict(good, effectiveLaunch={'launchHash': local_hash}), good), False, 'launch_hash_mismatch'),
                  ('missing_lifecycle', items(None, good, good), False, 'missing_launch_hash'),
-                 ('missing_connect_lifecycle', items(None, None, None), False, 'missing_launch_hash')]
+                 ('missing_connect_lifecycle', items(good, good, good), False, 'missing_launch_hash'),
+                 ('both_missing_lifecycle', items(None, None, None), False, 'missing_launch_hash')]
         for name, read, accepted, reason in cases:
             for optimize in ((), ('-OO',)):
                 with self.subTest(case=name, optimize=optimize), tempfile.TemporaryDirectory(prefix='walkthrough-') as tmp:
@@ -54,7 +55,11 @@ class PackagingTests(unittest.TestCase):
                     pm_called = root / 'pm-called'
                     pm.write_text(f'#!/bin/sh\n: > "{pm_called}"\nexit 9\n')
                     pm.chmod(0o700)
-                    connect_data = {'launched': True} if name == 'missing_connect_lifecycle' else {'launched': True, 'lifecycle': reattached}
+                    connect_data = (
+                        {'launched': True}
+                        if name in ('missing_connect_lifecycle', 'both_missing_lifecycle')
+                        else {'launched': True, 'lifecycle': reattached}
+                    )
                     for file, value in {'claim.json': {'ok': True, 'data': {'claim': {'holder': 'agent-a'}}},
                                         'release.json': {'ok': True, 'data': {'stop': 'clean'}},
                                         'status.json': {'code': 'BROWSER_DOWN', 'data': {'state': 'down', 'holder': None}},
