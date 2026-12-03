@@ -30,7 +30,8 @@ def require(condition, reason, exit_code=7):
 
 def not_self_launched(result):
     # A client that started its own browser did not act through the leased one.
-    lifecycle = result.get('lifecycle', {'launched': False})
+    # The pinned client reports a lifecycle; a missing one is not proof of reuse.
+    lifecycle = result.get('lifecycle')
     return isinstance(lifecycle, dict) and lifecycle.get('launched') is False
 
 
@@ -436,7 +437,7 @@ class Profile:
         self.client('connect', r['endpoint'])
         self.native_owner()
         result = self.client('batch', '--bail', 'open https://example.com/', 'get title', 'get url')
-        expected = [(['open', 'https://example.com/'], {'title': 'Example Domain', 'url': 'https://example.com/'}, {'lifecycle', 'targetId'}),
+        expected = [(['open', 'https://example.com/'], {'title': 'Example Domain', 'url': 'https://example.com/'}, {'lifecycle', 'targetId', 'flows'}),
                     (['get', 'title'], {'title': 'Example Domain'}, {'lifecycle'}),
                     (['get', 'url'], {'url': 'https://example.com/'}, {'lifecycle'})]
         require(isinstance(result, list) and len(result) == len(expected), 'read_shape')
@@ -447,7 +448,8 @@ class Profile:
                     and set(res) <= set(value) | optional
                     and all(res.get(k) == v for k, v in value.items())
                     and not_self_launched(res)
-                    and ('targetId' not in res or isinstance(res['targetId'], str)), 'read_result')
+                    and ('targetId' not in res or isinstance(res['targetId'], str))
+                    and ('flows' not in res or isinstance(res['flows'], list)), 'read_result')
         observed_at = stamp()
         self.native_owner()
         released = self.browser('release', '--holder', self.holder)

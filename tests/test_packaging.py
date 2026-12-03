@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,46 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PackagingTests(unittest.TestCase):
+    def test_readme_walkthrough_reads_only_through_the_leased_endpoint(self):
+        readme = (ROOT / 'README.md').read_text()
+        batch = [line for line in readme.splitlines() if line.startswith('agent-browser ') and ' batch ' in line]
+        self.assertEqual(len(batch), 1)
+        self.assertIn('--cdp "$DEMO_ENDPOINT"', batch[0], 'a respawned client must reattach to the lease')
+        record = next(b for b in re.findall(r"<<'PY'\n(.*?)\nPY", readme, re.S) if 'starter-walkthrough' in b)
+        good = {'launched': False, 'reused': True}
+        def items(*lifecycles):
+            values = [{'title': 'Example Domain', 'url': 'https://example.com/'},
+                      {'title': 'Example Domain'}, {'url': 'https://example.com/'}]
+            commands = [['open', 'https://example.com/'], ['get', 'title'], ['get', 'url']]
+            out = []
+            for command, value, lifecycle in zip(commands, values, lifecycles):
+                result = dict(value)
+                if lifecycle is not None:
+                    result['lifecycle'] = lifecycle
+                out.append({'command': command, 'success': True, 'error': None, 'result': result})
+            return out
+        cases = [('clean', items(good, good, good), True),
+                 ('self_launched', items({'launched': True, 'reused': False}, good, good), False),
+                 ('missing_lifecycle', items(None, good, good), False)]
+        for name, read, accepted in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory(prefix='walkthrough-') as tmp:
+                root = Path(tmp)
+                (root / 'examples').symlink_to(ROOT / 'examples', target_is_directory=True)
+                (root / '.venv/bin').mkdir(parents=True)
+                pm = root / '.venv/bin/orion-pm'
+                pm.write_text('#!/bin/sh\nexit 9\n')
+                pm.chmod(0o700)
+                for file, value in {'claim.json': {'ok': True, 'data': {'claim': {'holder': 'agent-a'}}},
+                                    'release.json': {'ok': True, 'data': {'stop': 'clean'}},
+                                    'status.json': {'code': 'BROWSER_DOWN', 'data': {'state': 'down', 'holder': None}},
+                                    'read.json': read}.items():
+                    (root / file).write_text(json.dumps(value))
+                p = subprocess.run([sys.executable, '-c', record], cwd=root, capture_output=True, text=True,
+                                   env={'DEMO_ROOT': str(root), 'PATH': '/usr/bin:/bin'}, timeout=30)
+                self.assertEqual((root / 'evidence.json').exists(), accepted, p.stdout + p.stderr)
+                if not accepted:
+                    self.assertIn('AssertionError', p.stderr)
+
     def test_evidence_profile_is_validated_under_optimized_python(self):
         with tempfile.TemporaryDirectory(prefix='evidence-package-') as tmp:
             target = Path(tmp) / 'source'

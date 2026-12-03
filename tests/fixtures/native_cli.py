@@ -94,6 +94,11 @@ else:
             lifecycle = (item.get('result') or item.get('data') or {}).get('lifecycle')
             if isinstance(lifecycle, dict):
                 lifecycle['launched'] = True
+    if fault == 'no_lifecycle':
+        for item in result if isinstance(result, list) else [result]:
+            (item.get('result') or item.get('data') or {}).pop('lifecycle', None)
+    if fault == 'flows_hint':
+        result[0]['result']['flows'] = [{'origin': 'https://example.com', 'name': 'saved-login'}]
     if fault == 'readonly_log':
         for directory in (p / 'receipts').iterdir():
             directory.chmod(0o500)

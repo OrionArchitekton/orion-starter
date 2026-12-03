@@ -487,17 +487,25 @@ class ContinuityTests(unittest.TestCase):
                                  else 'todo' if point == 'pm:claim' and moment == 'before' else 'in_progress')
 
     def test_client_that_launched_its_own_browser_is_refused(self):
-        for index, (point, reason) in enumerate((('client:batch', 'read_result'), ('client:close', 'client_result'))):
-            with self.subTest(point=point):
+        cases = [(point, fault, reason) for point, reason in (('client:batch', 'read_result'), ('client:close', 'client_result'))
+                 for fault in ('self_launched', 'no_lifecycle')]
+        for index, (point, fault, reason) in enumerate(cases):
+            with self.subTest(point=point, fault=fault):
                 if index:
                     self.setUp()
-                self.write(self.root / 'faults.json', {point: 'self_launched'})
+                self.write(self.root / 'faults.json', {point: fault})
                 p = self.invoke('produce')
                 self.assertEqual(p.returncode, 7, p.stdout + p.stderr)
                 result = json.loads(p.stdout)
                 self.assertEqual(result['state'], 'reconciliation_required')
                 self.assertEqual(result['reason'], reason)
                 self.assertFalse((self.root / 'yield.json').exists())
+
+    def test_saved_flow_hint_on_open_is_accepted(self):
+        self.write(self.root / 'faults.json', {'client:batch': 'flows_hint'})
+        p = self.invoke('produce')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(json.loads(p.stdout)['state'], 'yielded')
 
     def test_receipt_storage_failure_stops_forward_work(self):
         for index, fault in enumerate(('readonly_log', 'fill_log')):
