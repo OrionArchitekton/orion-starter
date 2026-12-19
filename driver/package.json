@@ -6,6 +6,6 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "agent-browser": "0.45.0"
+    "agent-browser": "0.45.1"
   }
 }
