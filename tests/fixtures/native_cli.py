@@ -11,7 +11,7 @@ p = Path(sys.argv[0]).parent
 args = sys.argv[1:]
 kind = Path(sys.argv[0]).name
 if '--version' in args:
-    print('orion-browser 0.1.0' if kind == 'browser' else 'agent-browser 0.45.0')
+    print('orion-browser 0.1.0' if kind == 'browser' else 'agent-browser 0.45.1')
     raise SystemExit(0)
 
 if kind == 'browser':
@@ -32,7 +32,7 @@ faults = json.loads((p / 'faults.json').read_text()) if (p / 'faults.json').exis
 fault = faults.get(kind + ':' + command)
 if fault == 'before':
     raise SystemExit(1)
-# 0.45.0 hashes the launch-shaping settings (the cdp endpoint included) into
+# 0.45.1 hashes the launch-shaping settings (the cdp endpoint included) into
 # lifecycle.effectiveLaunch.launchHash; a local self-launch hashes differently.
 LEASE_HASH, LOCAL_HASH = 1311768467294899695, 8526465839113454081
 

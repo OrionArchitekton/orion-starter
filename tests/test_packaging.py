@@ -85,7 +85,7 @@ class PackagingTests(unittest.TestCase):
                 self.assertIn('npm ci --prefix driver --ignore-scripts --include=optional', text)
                 self.assertIn('test -s driver/node_modules/@agent-browser/cli-linux-x64-gnu/bin/agent-browser', text)
                 self.assertIn('0.25.4', text)
-                self.assertIn('0.45.0', text)
+                self.assertIn('0.45.1', text)
         pyclaim = next(b for b in re.findall(r"<<'PYCLAIM'\n(.*?)\nPYCLAIM", root_readme, re.S))
         with tempfile.TemporaryDirectory(prefix='walkthrough-claim-') as tmp:
             root = Path(tmp)
