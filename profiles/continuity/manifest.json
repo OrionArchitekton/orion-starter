@@ -29,8 +29,8 @@
   ],
   "navigation_client": {
     "name": "agent-browser",
-    "version": "0.45.0",
-    "npm_lock_sha256": "62604f20531901958f42501be188a237d1ea420e2bee295d0cb13d721bd92520"
+    "version": "0.45.1",
+    "npm_lock_sha256": "82e8b2f93c97f7c2d5b593c47b666ce8f570e47c88c475f222ba773b81d4b455"
   },
   "python_lock_sha256": "28ad00e0e7216fe6236fb5146bf5bf81b3da87b434dbbeb74de23850fd7114e9",
   "pm_contract": {
@@ -40,14 +40,14 @@
   "examples": [
     {
       "path": "examples/continuity_starter.py",
-      "sha256": "6ad7740c0aef5dadfcf53e169efc27bcbd82385a738013e52d8e3a25a36492b4",
+      "sha256": "58a728fd81e7b291dfd4003310a10cd3e202165cc1219fe3be5f7638d5b020c6",
       "origin": "Orion starter continuity example"
     }
   ],
   "bootstrap": {
     "path": "bootstrap-requirements.txt",
-    "sha256": "4aed17ced2b8225bf1957cbc2fc7b056bf14ef0906aa5a09ad5c75ee5f6467ca",
-    "pip": "26.2",
+    "sha256": "46141e33f45b5696a37b73434e02b3a57af2e50966f1a0a821f067b8812566fe",
+    "pip": "26.3.1",
     "setuptools": "84.0.0"
   },
   "python_lock_path": "profiles/continuity/requirements.lock",

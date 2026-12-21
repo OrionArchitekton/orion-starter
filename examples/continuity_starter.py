@@ -36,7 +36,7 @@ def not_self_launched(result):
 
 
 def launch_hash(result):
-    # 0.45.0 hashes its launch-shaping settings, the cdp endpoint included, into
+    # 0.45.1 hashes its launch-shaping settings, the cdp endpoint included, into
     # lifecycle.effectiveLaunch.launchHash. An attach to the leased endpoint keeps
     # the hash connect reported, even after a respawn (launched true); a browser
     # the client launched for itself hashes differently.
@@ -356,7 +356,7 @@ class Profile:
         h = self.handoff('--version')
         require(wire(h) == wire({'package_version': '0.1.0', 'interface_version': 1, 'store_version': 1, 'record_version': 1}),
                 'handoff_version', 3)
-        for component, expected in [('browser', b'orion-browser 0.1.0'), ('client', b'agent-browser 0.45.0')]:
+        for component, expected in [('browser', b'orion-browser 0.1.0'), ('client', b'agent-browser 0.45.1')]:
             self.failed_operation = component + ':version'
             code, raw, _ = bounded_command([self.s[component]['executable'], '--version'], self.env, 524288)
             require(code == 0 and raw.strip() == expected, 'unsupported_' + component, 3)

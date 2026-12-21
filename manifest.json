@@ -22,8 +22,8 @@
   ],
   "navigation_client": {
     "name": "agent-browser",
-    "version": "0.45.0",
-    "npm_lock_sha256": "62604f20531901958f42501be188a237d1ea420e2bee295d0cb13d721bd92520"
+    "version": "0.45.1",
+    "npm_lock_sha256": "82e8b2f93c97f7c2d5b593c47b666ce8f570e47c88c475f222ba773b81d4b455"
   },
   "python_lock_sha256": "defb94ad874c7f0ba6d0bc302aeca1b76ea4a7eef99c9faa184b823820e01449",
   "tested_environment": {
@@ -53,7 +53,7 @@
     "remote_hands": "Not included; active independent development",
     "continuity": {
       "path": "profiles/continuity/manifest.json",
-      "sha256": "3c4658b199c5513972c2116a797416f8f8266796bbe6bbb9c58887373f04c294"
+      "sha256": "d1570a39fa6af24003ff0c0559c81c714a5d7835f512b1b691d25d625610ecec"
     },
     "development-evidence": {
       "path": "profiles/development-evidence/manifest.json",
@@ -62,8 +62,8 @@
   },
   "bootstrap": {
     "path": "bootstrap-requirements.txt",
-    "sha256": "4aed17ced2b8225bf1957cbc2fc7b056bf14ef0906aa5a09ad5c75ee5f6467ca",
-    "pip": "26.2",
+    "sha256": "46141e33f45b5696a37b73434e02b3a57af2e50966f1a0a821f067b8812566fe",
+    "pip": "26.3.1",
     "setuptools": "84.0.0"
   }
 }
